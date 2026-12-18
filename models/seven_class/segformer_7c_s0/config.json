@@ -1,0 +1,25 @@
+{
+  "name": "segformer_7c_s0",
+  "model": "segformer",
+  "seed": 0,
+  "augment": true,
+  "use_islands": true,
+  "val_mode": "mixed",
+  "epochs": 60,
+  "batch_size": 8,
+  "lr": 0.0001,
+  "patience": 12,
+  "workers": 2,
+  "pretrained": true,
+  "n_classes": 7,
+  "class_names": [
+    "water",
+    "sediment",
+    "vegetation",
+    "buildings",
+    "roads",
+    "vehicles",
+    "other"
+  ],
+  "tiles_dir": "data\\tiles7"
+}

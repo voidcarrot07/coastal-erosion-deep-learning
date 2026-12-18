@@ -1,0 +1,21 @@
+# Raw datasets and downloads (see notebooks/00_preparation.ipynb); OpenStreetMap is kept
+data/raw/*
+!data/raw/openstreetmap/
+data/downloads/
+# Files the notebooks create
+data/processed/
+# Model weights, except the two used by notebooks 06 to 08
+*.pt
+!models/four_class/segformer_ft_madrid_s2/best.pt
+!models/seven_class/segformer_7c_s1/best.pt
+release/
+# Writing and outputs, kept locally only
+paper/
+articles/
+figures/
+# Python and editor files
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+~$*

@@ -1,0 +1,17 @@
+{
+  "name": "segformer_ft_madrid_s2",
+  "model": "segformer",
+  "seed": 2,
+  "augment": true,
+  "use_islands": true,
+  "epochs": 60,
+  "batch_size": 8,
+  "lr": 0.0001,
+  "patience": 12,
+  "workers": 4,
+  "pretrained": true,
+  "val_mode": "mixed",
+  "finetuned_from": "runs_v2\\segformer_aug_s2",
+  "ft_lr": 2e-05,
+  "ft_epochs": 10
+}

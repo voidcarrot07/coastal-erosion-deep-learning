@@ -1,0 +1,14 @@
+{
+  "name": "deeplabv3plus_aug_s2",
+  "model": "deeplabv3plus",
+  "seed": 2,
+  "augment": true,
+  "use_islands": true,
+  "epochs": 60,
+  "batch_size": 8,
+  "lr": 0.0003,
+  "patience": 12,
+  "workers": 4,
+  "pretrained": true,
+  "val_mode": "mixed"
+}

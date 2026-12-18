@@ -1,0 +1,19 @@
+{
+  "name": "segformer_aug_s2",
+  "model": "segformer",
+  "seed": 2,
+  "augment": true,
+  "use_islands": true,
+  "val_mode": "mixed",
+  "best_epoch": 5,
+  "epochs_run": 17,
+  "minutes": 7.175838645299276,
+  "val_mIoU": 0.912101165033861,
+  "test_mIoU": 0.7587925705756989,
+  "test_mF1": 0.8623074570213282,
+  "test_pixel_acc": 0.8722877869791247,
+  "test_IoU_water": 0.7945110428953113,
+  "test_IoU_sediment": 0.780575811592951,
+  "test_IoU_vegetation": 0.6950668710767308,
+  "test_IoU_other": 0.7650165567378027
+}

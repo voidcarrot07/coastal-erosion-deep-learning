@@ -1,0 +1,19 @@
+{
+  "name": "unet_aug_s0",
+  "model": "unet",
+  "seed": 0,
+  "augment": true,
+  "use_islands": true,
+  "val_mode": "mixed",
+  "best_epoch": 51,
+  "epochs_run": 60,
+  "minutes": 27.8842596411705,
+  "val_mIoU": 0.9125200948397086,
+  "test_mIoU": 0.6698475641495882,
+  "test_mF1": 0.7991185208500861,
+  "test_pixel_acc": 0.8139281993400684,
+  "test_IoU_water": 0.7732203652984061,
+  "test_IoU_sediment": 0.7311641311721104,
+  "test_IoU_vegetation": 0.6132330835565502,
+  "test_IoU_other": 0.5617726765712859
+}

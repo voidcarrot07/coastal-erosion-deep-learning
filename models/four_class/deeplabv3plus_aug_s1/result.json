@@ -1,0 +1,19 @@
+{
+  "name": "deeplabv3plus_aug_s1",
+  "model": "deeplabv3plus",
+  "seed": 1,
+  "augment": true,
+  "use_islands": true,
+  "val_mode": "mixed",
+  "best_epoch": 44,
+  "epochs_run": 56,
+  "minutes": 19.945793747901917,
+  "val_mIoU": 0.9095777221050583,
+  "test_mIoU": 0.7417731658638567,
+  "test_mF1": 0.8506331957840004,
+  "test_pixel_acc": 0.8649403652042653,
+  "test_IoU_water": 0.7756293355252335,
+  "test_IoU_sediment": 0.7579015826575135,
+  "test_IoU_vegetation": 0.6508268779085111,
+  "test_IoU_other": 0.7827348673641685
+}

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tile Label Checker</title>
+<style>
+  :root { --bg:#f4f4f2; --panel:#ffffff; --ink:#1d1d1f; --muted:#666; --line:#d8d8d4; --accent:#1f4e79; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#17181a; --panel:#222326; --ink:#ececec; --muted:#a0a0a0; --line:#3a3b3f; --accent:#7fb2e5; } }
+  :root[data-theme="dark"] { --bg:#17181a; --panel:#222326; --ink:#ececec; --muted:#a0a0a0; --line:#3a3b3f; --accent:#7fb2e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  main { display:grid; grid-template-columns: 260px 1fr; gap:16px; padding:16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:4px 0 8px; }
+  button, label.btn { font:inherit; padding:6px 10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.45; cursor:default; }
+  .classes button { display:flex; align-items:center; gap:8px; width:100%; margin:3px 0; text-align:left; }
+  .classes button.active { outline:2px solid var(--accent); }
+  .sw { width:16px; height:16px; border-radius:3px; border:1px solid rgba(0,0,0,.25); flex:none; }
+  .key { color:var(--muted); margin-left:auto; font-size:12px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  input[type=range] { width:100%; }
+  #stage { position:relative; width:min(78vh, 100%); aspect-ratio:1/1; background:#000; border-radius:6px; overflow:hidden; touch-action:none; }
+  #stage canvas { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+  #cursor { pointer-events:none; }
+  .muted { color:var(--muted); }
+  .list { max-height:220px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+  .list div { padding:4px 8px; cursor:pointer; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .list div.cur { background:var(--accent); color:#fff; }
+  .list div.done::before { content:"✓ "; color:#2e8b57; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tile Label Checker</h1>
+  <label class="btn">Open images folder <input id="imgs" type="file" webkitdirectory multiple hidden></label>
+  <label class="btn">Open masks folder <input id="msks" type="file" webkitdirectory multiple hidden></label>
+  <span id="status" class="muted">Open review/images and review/masks to start.</span>
+</header>
+<main>
+  <div>
+    <div class="panel">
+      <h2>Class (brush colour)</h2>
+      <div class="classes" id="classes"></div>
+      <div class="row"><button id="eraser">Unlabelled (ignore)</button><span class="key">0</span></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h2>Brush</h2>
+      <div class="row">Size <span id="bsv">20</span> px</div>
+      <input id="bs" type="range" min="2" max="120" value="20">
+      <div class="row">Label opacity <span id="opv">55</span>%</div>
+      <input id="op" type="range" min="0" max="100" value="55">
+      <div class="row">
+        <button id="fill" title="Replace one class with the brush class inside the brush area only">Brush replaces: any class</button>
+      </div>
+      <div class="row"><button id="undo">Undo</button><button id="reset">Reset tile</button></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h2>Tiles</h2>
+      <div class="list" id="list"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="prev">◀ Prev</button><button id="next">Next ▶</button>
+        <button id="save" class="primary">Save mask</button>
+      </div>
+      <p class="muted" style="margin:6px 0 0">Saved masks download as <code>&lt;tile&gt;_mask.png</code>. Move them into <code>data/tiles7/review/fixed</code>.</p>
+    </div>
+    <div class="panel muted" style="margin-top:12px;font-size:12px">
+      <kbd>1</kbd>–<kbd>7</kbd> classes, <kbd>0</kbd> unlabelled, <kbd>[</kbd>/<kbd>]</kbd> brush size, <kbd>H</kbd> hold to hide labels, <kbd>Ctrl+Z</kbd> undo, <kbd>S</kbd> save, <kbd>←</kbd>/<kbd>→</kbd> tiles.
+    </div>
+  </div>
+  <div class="panel">
+    <div id="stage">
+      <canvas id="img"></canvas>
+      <canvas id="lab"></canvas>
+      <canvas id="cursor"></canvas>
+    </div>
+    <p id="tilename" class="muted" style="margin:8px 0 0"></p>
+  </div>
+</main>
+<script>
+const CLASSES = [
+  ["water", "#2f6fb0"], ["sediment", "#e3c98f"], ["vegetation", "#4f9a46"], ["buildings", "#c0392b"],
+  ["roads", "#555555"], ["vehicles", "#f1c40f"], ["other", "#a6a6a6"]];
+const IGNORE = 255;
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16));
+const COL = CLASSES.map(c => rgb(c[1]));
+
+let images = {}, masks = {}, names = [], idx = -1, cur = 0, onlyClass = null;
+let W = 512, H = 512, labels = null, original = null, history = [], done = new Set();
+const $ = id => document.getElementById(id);
+const imgC = $("img"), labC = $("lab"), curC = $("cursor");
+const ictx = imgC.getContext("2d"), lctx = labC.getContext("2d"), cctx = curC.getContext("2d");
+
+// class buttons
+CLASSES.forEach(([n, c], i) => {
+  const b = document.createElement("button");
+  b.innerHTML = `<span class="sw" style="background:${c}"></span>${n}<span class="key">${i+1}</span>`;
+  b.onclick = () => setClass(i); b.id = "c" + i; $("classes").appendChild(b);
+});
+$("eraser").onclick = () => setClass(IGNORE);
+function setClass(c) {
+  cur = c;
+  document.querySelectorAll(".classes button, #eraser").forEach(b => b.classList.remove("active"));
+  (c === IGNORE ? $("eraser") : $("c" + c)).classList.add("active");
+}
+setClass(3);
+
+$("fill").onclick = () => {
+  // cycle: any -> each class -> any
+  const order = [null, ...CLASSES.map((_, i) => i)];
+  onlyClass = order[(order.indexOf(onlyClass) + 1) % order.length];
+  $("fill").textContent = "Brush replaces: " + (onlyClass === null ? "any class" : "only " + CLASSES[onlyClass][0]);
+};
+
+function files(input, store) {
+  for (const f of input.files) if (/\.png$/i.test(f.name)) store[f.name.replace(/_mask\.png$/i, ".png")] = f;
+}
+$("imgs").onchange = e => { images = {}; files(e.target, images); refresh(); };
+$("msks").onchange = e => { masks = {}; files(e.target, masks); refresh(); };
+
+function refresh() {
+  names = Object.keys(images).filter(n => masks[n]).sort();
+  $("status").textContent = `${Object.keys(images).length} images, ${Object.keys(masks).length} masks, ${names.length} pairs`;
+  const L = $("list"); L.innerHTML = "";
+  names.forEach((n, i) => { const d = document.createElement("div"); d.textContent = n; d.onclick = () => load(i); L.appendChild(d); });
+  if (names.length) load(0);
+}
+
+function readImage(file) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
+}
+
+async function load(i) {
+  if (i < 0 || i >= names.length) return;
+  idx = i; history = [];
+  const n = names[i];
+  const [im, mk] = await Promise.all([readImage(images[n]), readImage(masks[n])]);
+  W = im.naturalWidth; H = im.naturalHeight;
+  for (const c of [imgC, labC, curC]) { c.width = W; c.height = H; }
+  ictx.drawImage(im, 0, 0);
+  // mask PNGs hold class numbers (greyscale); read them back from a canvas
+  const t = document.createElement("canvas"); t.width = W; t.height = H;
+  const tc = t.getContext("2d"); tc.drawImage(mk, 0, 0);
+  const d = tc.getImageData(0, 0, W, H).data;
+  labels = new Uint8Array(W * H);
+  for (let p = 0; p < W * H; p++) {
+    const r = d[p*4], g = d[p*4+1], b = d[p*4+2];
+    if (r === g && g === b) labels[p] = r;          // greyscale class number
+    else {                                          // a colour picture saved earlier
+      let best = IGNORE;
+      COL.forEach((c, k) => { if (c[0] === r && c[1] === g && c[2] === b) best = k; });
+      labels[p] = best;
+    }
+  }
+  original = labels.slice();
+  draw();
+  $("tilename").textContent = `${i+1} / ${names.length} — ${n}`;
+  [...$("list").children].forEach((d, k) => { d.classList.toggle("cur", k === i); d.classList.toggle("done", done.has(names[k])); });
+  $("list").children[i].scrollIntoView({ block: "nearest" });
+}
+
+function draw() {
+  const img = lctx.createImageData(W, H), d = img.data;
+  for (let p = 0; p < W * H; p++) {
+    const v = labels[p];
+    if (v < COL.length) { const c = COL[v]; d[p*4] = c[0]; d[p*4+1] = c[1]; d[p*4+2] = c[2]; d[p*4+3] = 255; }
+  }
+  lctx.putImageData(img, 0, 0);
+  labC.style.opacity = $("op").value / 100;
+}
+
+// painting
+let painting = false, last = null;
+function toPix(e) {
+  const r = labC.getBoundingClientRect();
+  return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+}
+function stamp(x, y) {
+  const rad = +$("bs").value / 2;
+  const x0 = Math.max(0, Math.floor(x - rad)), x1 = Math.min(W - 1, Math.ceil(x + rad));
+  const y0 = Math.max(0, Math.floor(y - rad)), y1 = Math.min(H - 1, Math.ceil(y + rad));
+  for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+    if ((xx - x) ** 2 + (yy - y) ** 2 > rad * rad) continue;
+    const p = yy * W + xx;
+    if (onlyClass !== null && labels[p] !== onlyClass) continue;
+    labels[p] = cur;
+  }
+}
+function line(a, b) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+  for (let s = 0; s <= steps; s++) stamp(a[0] + (b[0] - a[0]) * s / steps, a[1] + (b[1] - a[1]) * s / steps);
+}
+const stage = $("stage");
+stage.addEventListener("pointerdown", e => {
+  if (!labels) return;
+  stage.setPointerCapture(e.pointerId);
+  history.push(labels.slice()); if (history.length > 30) history.shift();
+  painting = true; last = toPix(e); stamp(...last); draw();
+});
+stage.addEventListener("pointermove", e => {
+  if (!labels) return;
+  const p = toPix(e);
+  cctx.clearRect(0, 0, W, H); cctx.beginPath(); cctx.arc(p[0], p[1], +$("bs").value / 2, 0, 7);
+  cctx.strokeStyle = "#fff"; cctx.lineWidth = Math.max(1, W / 400); cctx.stroke();
+  if (painting) { line(last, p); last = p; draw(); }
+});
+stage.addEventListener("pointerup", () => { painting = false; });
+stage.addEventListener("pointerleave", () => cctx.clearRect(0, 0, W, H));
+
+$("bs").oninput = () => $("bsv").textContent = $("bs").value;
+$("op").oninput = () => { $("opv").textContent = $("op").value; draw(); };
+$("undo").onclick = () => { if (history.length) { labels = history.pop(); draw(); } };
+$("reset").onclick = () => { if (original) { history.push(labels.slice()); labels = original.slice(); draw(); } };
+$("prev").onclick = () => load(idx - 1);
+$("next").onclick = () => load(idx + 1);
+
+function save() {
+  if (!labels) return;
+  // greyscale PNG: each pixel's value is the class number (255 = unlabelled)
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), img = x.createImageData(W, H), d = img.data;
+  for (let p = 0; p < W * H; p++) { const v = labels[p]; d[p*4] = d[p*4+1] = d[p*4+2] = v; d[p*4+3] = 255; }
+  x.putImageData(img, 0, 0);
+  c.toBlob(b => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b); a.download = names[idx].replace(/\.png$/i, "_mask.png"); a.click();
+    done.add(names[idx]); $("list").children[idx].classList.add("done");
+  }, "image/png");
+}
+$("save").onclick = save;
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { $("undo").click(); e.preventDefault(); return; }
+  if (e.key >= "1" && e.key <= "7") setClass(+e.key - 1);
+  else if (e.key === "0") setClass(IGNORE);
+  else if (e.key === "[") { $("bs").value = Math.max(2, +$("bs").value - 4); $("bs").oninput(); }
+  else if (e.key === "]") { $("bs").value = Math.min(120, +$("bs").value + 4); $("bs").oninput(); }
+  else if (e.key.toLowerCase() === "s") save();
+  else if (e.key === "ArrowRight") load(idx + 1);
+  else if (e.key === "ArrowLeft") load(idx - 1);
+  else if (e.key.toLowerCase() === "h") labC.style.opacity = 0;
+});
+document.addEventListener("keyup", e => { if (e.key.toLowerCase() === "h") labC.style.opacity = $("op").value / 100; });
+</script>
+</body>
+</html>
